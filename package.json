@@ -1,0 +1,7 @@
+{
+  "name": "blooddisk",
+  "productName": "BloodDisk",
+  "version": "0.1.0",
+  "main": "desktop.cjs",
+  "private": true
+}

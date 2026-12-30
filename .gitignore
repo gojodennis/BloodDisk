@@ -1,0 +1,15 @@
+.blood/
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.o
+*.obj
+/blooddisk
+node_modules/
+*.sqlite
+*.sqlite-*
+*.zip
+.env
+.env.*

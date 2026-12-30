@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BloodDisk · Storage explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111318;color:#f3f4f7;font:14px "Segoe UI",sans-serif;--edge:#2c3039;--muted:#a2aab9;--red:#ff626d}
+button,input{font:inherit;color:inherit;border:0;background:none;border-radius:7px;padding:10px 14px}button{cursor:pointer;font-weight:550}button:hover{background:#30343d}button:disabled{opacity:.45;cursor:default}input{background:#1b1e25;border:1px solid #353943;min-width:0}*:focus-visible{outline:2px solid #ff818a;outline-offset:1px}
+header,nav,.line,.row,footer,.bar,form{display:flex;align-items:center;gap:12px}header{padding:18px 3.5vw;border-bottom:1px solid var(--edge)}.logo{font-size:21px;font-weight:700;letter-spacing:-.8px;gap:9px}.logo svg{width:34px}small,.dim,footer,nav button{color:var(--muted)}small{font-size:12px;font-weight:400;letter-spacing:0}.push{margin-left:auto}.primary{background:var(--red);color:#210d11;font-weight:650}.primary:hover{background:#ff8b90}
+main{margin:0 auto;width:93%;max-width:1750px}h1{font-size:30px;letter-spacing:-.9px;line-height:1.2;margin:0 0 9px;overflow-wrap:anywhere}h2{font-size:18px;margin:0}p{color:var(--muted);line-height:1.6}#overview>div:first-child{min-width:0;overflow-wrap:anywhere}#overview{display:flex;align-items:center;gap:4vw;padding:32px 0}.stat{flex-shrink:0}.stat b{font-size:24px;display:block;font-weight:600;letter-spacing:-.6px;margin-top:3px}.stat:last-child b{color:#ffab86}
+nav{gap:2px;border-bottom:1px solid var(--edge);margin-bottom:18px;overflow:auto}nav button{white-space:nowrap;border-radius:0;padding:13px 17px;border-bottom:2px solid transparent}nav .active{border-color:var(--red);color:white}
+#panes{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(350px,1fr);gap:18px;height:clamp(435px,calc(100vh - 340px),1050px)}
+#panes.full{grid-template-columns:100%}.panel,dialog{border:1px solid var(--edge);border-radius:13px;background:#191c22;min-width:0;overflow:hidden;display:flex;flex-direction:column}.bar{padding:12px 16px;min-height:56px;border-bottom:1px solid var(--edge)}.bar button{padding:5px 8px}
+#crumb{white-space:nowrap;overflow:auto;scrollbar-width:thin}#crumb button{font-weight:500}.mono,#details{font:13px Consolas,monospace}
+#map{position:relative;margin:10px;flex:1;min-height:0}.tile{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;position:absolute;border:2px solid #191c22;border-radius:8px;overflow:hidden;color:#101924;padding:clamp(5px,1vw,16px);text-align:left;background:var(--paint);transition:filter .12s}
+.tile:hover{background:var(--paint);filter:brightness(1.15)}.tile b{font-size:clamp(14px,1.35vw,23px);letter-spacing:-.4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tile span{white-space:nowrap;font-variant-numeric:tabular-nums}.tile.tight{padding:6px}.tight b,.tight span{font-size:12px}
+#rows{overflow:auto;flex:1;scrollbar-color:#444955 transparent}.row{width:100%;border-radius:0;text-align:left;padding:14px 18px;border-bottom:1px solid var(--edge);font-weight:500}.row i{width:11px;height:11px;border-radius:3px;flex-shrink:0}.name{flex:1;min-width:0}.name div,.name small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.name small{margin-top:5px}.row .mono{text-align:right}.row em{display:block;font:13px "Segoe UI";color:#e5bb98;margin-top:5px}#pager{border-top:1px solid var(--edge);padding:5px 12px}
+footer{font-size:13px;padding:16px 0;flex-wrap:wrap}#notice{color:#ffc399}dialog{color:inherit;width:min(520px,94vw);padding:26px;gap:12px;box-shadow:0 20px 80px #0007}dialog:not([open]),[hidden]{display:none!important}dialog::backdrop{background:#05060abe}dialog input{width:100%}#details{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}.empty{margin:45px auto;color:var(--muted);text-align:center;padding:20px}
+#welcome{margin:14vh auto 0;text-align:center;max-width:560px}#welcome h1{font-size:40px}#welcome p{font-size:16px;margin:16px auto 26px;max-width:440px}#welcome svg{width:160px;margin-bottom:24px}#welcome form input{flex:1}#progress{padding:14px;background:#28212a;border-bottom:1px solid #54343c;justify-content:center}#progress button{border:1px solid #82606c}#notice{text-align:center;padding:8px}
+@media(max-width:900px){#overview,header{flex-wrap:wrap;gap:15px}#overview>div:first-child{width:100%}#overview .push{margin:0}.stat b{font-size:18px}#panes{display:flex;flex-direction:column;height:auto}#graphic{height:430px}#list{height:510px}#search{order:3;width:100%}#search input{width:100%}.logo small{display:none}header .primary{margin-left:auto}#welcome{margin-top:8vh}}
+/* Registration marks and paper stock */
+body{--ink:#23221f;--sheet:#f4f3ee;--muted:#55564d;--edge:#aaa99e;--tint:#e6eb9d;--red:var(--ink);font:15px Consolas,"Courier New",monospace;background:var(--sheet);color:var(--ink);min-height:100vh;overflow-x:hidden}
+#paper,.marks{position:fixed;inset:0;pointer-events:none;z-index:4}
+#paper{opacity:.085;width:100%;height:100%}
+.marks{inset:6px;background:linear-gradient(#aaa,#aaa) left top,linear-gradient(#aaa,#aaa) right top,linear-gradient(#aaa,#aaa) left bottom,linear-gradient(#aaa,#aaa) right bottom;background-size:23px 1px;background-repeat:no-repeat}
+.marks:after{content:"";position:absolute;inset:0;background:inherit;background-size:1px 23px}
+header,.edition,.version,button,label,.stat,h2,footer,.notes,mark{font-weight:400;text-transform:uppercase;letter-spacing:.08em}
+header{border:0;padding:30px 4vw 10px;justify-content:space-between;font-size:14px;letter-spacing:.15em;align-items:flex-start}
+.logo{width:clamp(150px,15vw,245px);line-height:0;color:var(--ink)}
+.logo svg{width:100%}
+.edition,.version{line-height:1.65;letter-spacing:.16em}
+.edition{text-indent:-3em}
+.version{text-align:right}
+body:has(#workspace:not([hidden])) :is(.edition,.version){display:none}
+body:has(#workspace:not([hidden])) header{align-items:center;padding-top:22px}
+main{width:92%;max-width:1800px}
+mark{background:var(--tint);color:inherit;padding:2px 7px;font-size:18px;letter-spacing:.02em}
+button,input,dialog,.panel,.tile,.row i{border-radius:0}
+button{font-size:13px}
+button:hover,.row:hover,.primary:hover,nav .active{background:var(--tint);color:var(--ink)}
+.primary,input,#cancel{border:1px solid var(--ink)}
+.primary{background:var(--ink);color:var(--sheet);white-space:nowrap}
+input{background:transparent;font:inherit}
+input::placeholder{color:#686962}
+*:focus-visible{outline:2px dashed var(--ink);outline-offset:2px}
+#welcome{position:relative;margin:clamp(55px,11vh,160px) 0 0;max-width:none;text-align:left;padding-bottom:50px}
+#welcome .globe{position:absolute;top:-6%;right:-17vw;width:min(59vw,900px);opacity:.7;z-index:-1}
+.intro{width:56%}
+.intro mark{font-size:clamp(20px,2.4vw,40px)}
+#welcome h1{margin:18px 0 clamp(32px,6vh,75px)}
+#welcome h1 svg{display:block;width:100%;margin:0 0 .14em}
+#welcome h1 svg+svg{width:87.35%}
+#initial{display:block;max-width:685px}
+#initial label{display:block;margin-bottom:10px;font-size:14px}
+#initial .line{gap:0}
+#initial input{background:#f5f4ee99}
+#initial button,#initial input{height:52px;font-size:16px}
+.notes{display:grid;grid-template-columns:1fr 1.6fr 1.45fr;gap:3vw;margin-top:clamp(40px,8vh,100px)}
+#welcome .notes p{margin:0;font-size:clamp(13px,1.1vw,19px);line-height:1.42;color:inherit}
+.dots{background:radial-gradient(circle,#777 1.8px,transparent 2px) 0 0/33.33% 33.33%;height:110px}
+/* Indexed view */
+#overview{gap:3.2vw;padding:2.8vh 0}
+#root{font:normal clamp(30px,3.3vw,58px)/1 Consolas,monospace;letter-spacing:-.05em;margin:9px 0}
+.stat{font-size:13px}
+.stat b,.stat:last-child b{font-weight:400;font-size:clamp(18px,2vw,34px);letter-spacing:-.05em;text-transform:none;color:inherit}
+.stat:last-child b{background:var(--tint)}
+nav{border-color:var(--ink);margin-bottom:14px}
+nav button,nav .active{border:0;color:inherit}
+nav button{padding:11px 14px}
+#panes{height:clamp(400px,calc(100vh - 370px),1150px);gap:1.5vw}
+.panel,.bar{background:transparent;border-color:var(--ink)}
+.bar{min-height:45px;padding:8px 12px}
+h2{font-size:15px}
+#crumb button{letter-spacing:0;text-transform:none;font-size:15px}
+#map{margin:5px}
+.tile{border:1px solid var(--ink);color:var(--ink);background:var(--paint);text-transform:none;letter-spacing:0}
+.tile b{font-weight:500}
+.tile:hover,.tile:focus-visible{background:var(--ink);color:var(--sheet);filter:none}
+#rows{scrollbar-color:var(--edge) transparent;scrollbar-width:thin}
+.row{font:15px Consolas,monospace;text-transform:none;letter-spacing:0;padding:10px 14px}
+.row i{border:1px solid var(--ink)}
+.row em{font:14px/1.4 Consolas,monospace;color:var(--ink)}
+.name small{margin-top:2px}
+#size{white-space:nowrap}
+footer{padding:10px 0;font-size:12px}
+#notice{color:#802807}
+#progress{background:var(--tint);border-color:var(--ink)}
+dialog{background:var(--sheet);border:1px solid var(--ink);box-shadow:6px 6px var(--ink)}
+dialog::backdrop{background:#18181465}
+@media(max-width:900px){
+ #panes{height:auto;gap:16px}
+ #overview{gap:18px}
+ .stat{font-size:11px}
+ .stat b,.stat:last-child b{font-size:17px}
+ header{font-size:11px}
+ .intro{width:68%}
+ #welcome .globe{right:-34vw;width:65vw}
+ .notes{width:90vw}
+}
+@media(max-width:640px){
+ header{padding:24px 5vw 10px}
+ .edition{display:none}
+ .logo{width:140px}
+ #welcome{margin-top:11vh}
+ .intro{width:100%}
+ #welcome h1{width:82%;margin-bottom:70px}
+ #welcome .globe{width:80vw;right:-59vw;top:-15px}
+ #initial button,#initial input{font-size:13px;padding:10px;height:46px}
+ .notes{grid-template-columns:1fr 1fr;gap:22px}
+ .dots{display:none}
+ #overview{display:grid;grid-template-columns:1fr 1fr}
+ #overview>div:first-child{grid-column:1/-1}
+ .stat b{width:fit-content}
+ .row{padding:11px 8px;gap:8px}
+ #graphic{height:360px}
+ #crumb{min-width:0}
+ footer{padding-bottom:24px}
+}
+
+#search{gap:0;align-items:center}
+#search label{margin-right:12px;font-size:13px}
+#search input,#search button,#choose,#rescan input,button:not(.tile){min-height:44px}
+#search button{border:1px solid;border-left:0;font-size:18px;padding:0 12px}
+#search input{min-width:0;flex:1}
+#rescan{flex-direction:column;align-items:stretch}
+#retry{color:#802807;overflow-wrap:anywhere}
+#retry:empty{display:none}
+#progress{overflow-wrap:anywhere;flex-wrap:wrap}
+#notice{overflow-wrap:anywhere}
+.shortcut{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--muted)}
+.shortcut button{padding:0;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.notes{margin-top:4vh}
+#overview{padding:22px 0 12px}
+#capacity{display:flex;align-items:center;gap:16px;margin:0 0 18px;font-size:14px}
+.track{flex:1;border:1px solid var(--ink);height:11px}
+#used{height:100%;background:repeating-linear-gradient(-55deg,var(--ink) 0 2px,transparent 2px 4px)}
+#tabs .active{box-shadow:inset 0 -3px var(--ink)}
+#tabs{flex-wrap:wrap;overflow:visible}
+#tabs button{padding:8px 13px}
+#panes{height:clamp(395px,calc(100vh - 388px),1200px)}
+.bar{min-height:48px;padding:2px 12px}
+.row .name{position:relative}
+.share{position:absolute;top:50%;transform:translateY(-50%);right:0;font-size:13px}
+#panes:not(.full) .row .mono{min-width:9ch}
+#panes:not(.full) .name div{padding-right:52px}
+#panes:not(.full) .name small{padding-right:58px}
+.tileShare{font-size:clamp(18px,2.3vw,38px);letter-spacing:-.05em}
+.tile.linked,.tile:focus-visible{background:var(--ink);color:var(--sheet);filter:none}
+.row.linked{background:var(--tint);box-shadow:inset 4px 0 var(--ink)}
+.tile:focus-visible,.row:focus-visible,#crumb button:focus-visible{outline-offset:-4px}
+.tile:focus-visible{outline-color:var(--tint)}
+#rows{scrollbar-color:var(--muted) transparent}
+@media(max-width:900px){
+ #panes{height:auto}
+ #tabs button{flex:auto;padding:6px;font-size:12px}
+ #capacity{flex-direction:column-reverse;align-items:stretch;gap:6px;font-size:13px}
+ .track{flex:none}
+ #search{width:100%}
+ #search input{width:0}
+}
+@media(max-width:460px){
+ #welcome .globe{right:-63vw}
+ .row{gap:5px}
+ .row .mono,.share{font-size:12px}
+ .bar{gap:4px;padding:2px 8px}
+ .bar h2{font-size:14px;letter-spacing:.015em}
+ .bar small{font-size:11px}
+ .logo{width:124px}
+ #choose{font-size:12px;padding:8px}
+ #overview{gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stat{overflow-wrap:anywhere}
+ #pager{gap:0;padding:4px}
+ #pager button{padding:6px}
+ dialog{padding:16px}
+}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}}
+html:has(#launch){overflow:hidden}
+#launch{
+ position:fixed;inset:0;z-index:3;background:var(--sheet);color:var(--ink);
+ display:grid;place-content:center;justify-items:center;gap:34px;pointer-events:auto;
+ animation:uncover .32s 1.6s ease-in forwards
+}
+#launch .record{width:clamp(175px,31vh,300px);overflow:visible}
+#launch .record g{transform-box:fill-box;transform-origin:50% 50%}
+#launch .platter{transform-origin:center;animation:spinUp 1.55s cubic-bezier(.25,.62,.22,1) both}
+#launch .tracks{animation:stamp .38s cubic-bezier(.2,.85,.25,1) both;transform-origin:center}
+#launch .sweep{transform-origin:center;animation:readDisk 1.32s .12s cubic-bezier(.45,0,.22,1) both}
+#launch .word{width:min(64vw,425px)}
+#launch .word path{stroke-dasharray:1;animation:letter .44s var(--delay) ease-out both}
+#launch .index{letter-spacing:.2em;font-size:13px;background:var(--tint);padding:5px 9px;animation:stamp .25s .89s both}
+#launch button{position:absolute;right:4vw;bottom:3vh}
+@keyframes stamp{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:scale(1)}}
+@keyframes spinUp{from{transform:rotate(-245deg)}to{transform:rotate(0)}}
+@keyframes readDisk{from{transform:rotate(-320deg)}to{transform:rotate(40deg)}}
+@keyframes letter{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes uncover{to{opacity:0;transform:scale(1.05)}}
+.browse{border:1px solid var(--ink)}
+#initial .shortcut .browse{padding:0 12px;text-decoration:none}
+#rescan .browse{align-self:flex-start}
+</style>
+<body><canvas id="paper" aria-hidden="true"></canvas><div class="marks" aria-hidden="true"></div><header><div class="logo"><svg role="img" aria-label="BLOODDISK" viewBox="-1 -1 77.6 12" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(0 0)" d="M0 0H4L6 2V3L4 5H0M4 5L6 7V8L4 10H0V0"/><path transform="translate(8.7 0)" d="M0 0V10H6"/><path transform="translate(17.4 0)" d="M0 2L2 0H4L6 2V8L4 10H2L0 8Z"/><path transform="translate(26.099999999999998 0)" d="M0 2L2 0H4L6 2V8L4 10H2L0 8Z"/><path transform="translate(34.8 0)" d="M0 0H4L6 2V8L4 10H0Z"/><path transform="translate(43.5 0)" d="M0 0H4L6 2V8L4 10H0Z"/><path transform="translate(52.199999999999996 0)" d="M0 0H6M3 0V10M0 10H6"/><path transform="translate(60.89999999999999 0)" d="M6 1.5L4.5 0H1.5L0 1.5V3.5L1.5 5H4.5L6 6.5V8.5L4.5 10H1.5L0 8.5"/><path transform="translate(69.6 0)" d="M0 0V10M6 0L0 6M2 4L6 10"/></svg></div><div class="edition">Windows<br>Storage visualizer</div><div class="version">Version<br>0.1</div>
+<form id="search" class="push" hidden><label for="query">Search</label><input id="query" type="search" required placeholder="All paths" aria-label="Search all paths"><button aria-label="Run search">→</button></form>
+<button id="choose" class="primary" hidden>Scan folder</button></header>
+<div id="progress" class="line" role="status" hidden><span></span><button id="cancel">Cancel</button></div><div id="notice" role="status" hidden></div>
+<main>
+<section id="welcome" hidden>
+<svg class="globe" aria-hidden="true" viewBox="-110 -110 220 220" fill="none" stroke="currentColor" stroke-width=".55"><circle r="100"/><g transform="rotate(26)"><ellipse rx="16" ry="100"/><ellipse rx="36" ry="100"/><ellipse rx="55" ry="100"/><ellipse rx="71" ry="100"/><ellipse rx="84" ry="100"/><ellipse rx="94" ry="100"/><ellipse rx="99" ry="100"/><ellipse cy="-89.8" rx="25.9" ry="9.5"/><ellipse cy="-80.5" rx="50.0" ry="18.4"/><ellipse cy="-65.8" rx="70.7" ry="26.0"/><ellipse cy="-46.5" rx="86.6" ry="31.8"/><ellipse cy="-24.1" rx="96.6" ry="35.5"/><ellipse cy="0.0" rx="100.0" ry="36.8"/><ellipse cy="24.1" rx="96.6" ry="35.5"/><ellipse cy="46.5" rx="86.6" ry="31.8"/><ellipse cy="65.8" rx="70.7" ry="26.0"/><ellipse cy="80.5" rx="50.0" ry="18.4"/><ellipse cy="89.8" rx="25.9" ry="9.5"/></g><path stroke-dasharray="1 2" d="M-110 0H110M0 -110V110"/><path d="M-78 -32H-25V29H48V-52H87M-62 70V29H-25M-25 -32V-80M48 29V81"/><g fill="currentColor"><circle cx="-25" cy="-32" r="1.7"/><circle cx="48" cy="29" r="1.7"/><circle cx="-25" cy="29" r="1.7"/><circle cx="48" cy="-52" r="1.7"/></g></svg><div class="intro"><mark>[01]</mark><h1><svg role="img" aria-label="MAP YOUR" viewBox="-1 -1 68.89999999999999 12" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(0 0)" d="M0 10V0L3 5L6 0V10"/><path transform="translate(8.7 0)" d="M0 10V2L2 0H4L6 2V10M0 6H6"/><path transform="translate(17.4 0)" d="M0 10V0H4L6 2V4L4 6H0"/><path transform="translate(34.8 0)" d="M0 0L3 5L6 0M3 5V10"/><path transform="translate(43.5 0)" d="M0 2L2 0H4L6 2V8L4 10H2L0 8Z"/><path transform="translate(52.199999999999996 0)" d="M0 0V8L2 10H4L6 8V0"/><path transform="translate(60.89999999999999 0)" d="M0 10V0H4L6 2V3.5L4.5 5H0M2 5L6 10"/></svg><svg role="img" aria-label="STORAGE" viewBox="-1 -1 60.19999999999999 12" fill="none" stroke="currentColor" stroke-width="1.33" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(0 0)" d="M6 1.5L4.5 0H1.5L0 1.5V3.5L1.5 5H4.5L6 6.5V8.5L4.5 10H1.5L0 8.5"/><path transform="translate(8.7 0)" d="M0 0H6M3 0V10"/><path transform="translate(17.4 0)" d="M0 2L2 0H4L6 2V8L4 10H2L0 8Z"/><path transform="translate(26.099999999999998 0)" d="M0 10V0H4L6 2V3.5L4.5 5H0M2 5L6 10"/><path transform="translate(34.8 0)" d="M0 10V2L2 0H4L6 2V10M0 6H6"/><path transform="translate(43.5 0)" d="M6 1.5L4.5 0H2L0 2V8L2 10H4L6 8V5H3.5"/><path transform="translate(52.199999999999996 0)" d="M6 0H0V10H6M0 5H5"/></svg></h1><form id="initial"><label for="path">Drive or folder</label><div class="line"><input id="path" aria-describedby="notice" required placeholder="C:\Projects"><button class="primary">Start scan ↗</button></div><div class="shortcut"><button id="drive" type="button">Use C:\</button><span>or paste a folder path</span></div></form><div class="notes"><div class="dots"></div><p>Find large files and compare folders by size.</p><p>Read-only scan. Results stay on this device.</p></div></div></section>
+<section id="workspace" hidden>
+<div id="overview"><div><mark>[01]</mark><h1 id="root"></h1><small id="stamp"></small></div><div class="stat push">Logical size<b id="total"></b></div><div class="stat">Files<b id="files"></b></div><div class="stat">Folders<b id="dirs"></b></div><div class="stat" title="Developer folders, including dependencies. Check before removing.">For review<b id="review"></b></div></div>
+<div id="capacity" hidden><div class="track"><div id="used"></div></div><span id="free"></span></div><nav id="tabs" aria-label="Storage views"></nav>
+<div id="panes">
+<section class="panel" id="graphic"><div class="bar"><div id="crumb" aria-label="Folder path"></div><strong class="push mono" id="size"></strong></div><div id="map"></div></section>
+<section class="panel" id="list"><div class="bar"><h2 id="heading"></h2><small class="push">Largest first</small></div><div id="rows"></div><div id="pager" class="line"><button id="prev">← Previous</button><small id="range" class="push"></small><button id="next">Next →</button></div></section></div>
+<footer><span id="foot"></span><button class="push" id="issues"></button><span>Read only</span></footer>
+</section></main>
+<dialog id="picker" aria-labelledby="scanTitle"><h2 id="scanTitle">Scan folder or drive</h2><p>A successful scan replaces the current snapshot. You can cancel while scanning.</p><form id="rescan"><label for="target">Drive or folder</label><input id="target" required aria-describedby="retry"><div id="retry" role="alert"></div><button class="primary">Start scan</button></form><button onclick="this.closest('dialog').close()">Back</button></dialog>
+<dialog id="info" aria-labelledby="infoTitle"><h2 id="infoTitle">Entry details</h2><div id="details"></div><div class="line"><button class="primary" id="copy">Copy path</button><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
+<script>
+const $=s=>document.querySelector(s), key=location.hash.slice(1)
+function printTexture(){
+ const canvas=$('#paper')
+ const ctx=canvas.getContext('2d')
+ canvas.width=innerWidth
+ canvas.height=innerHeight
+ const image=ctx.createImageData(canvas.width,canvas.height)
+ const pixels=new Uint32Array(image.data.buffer)
+ for(let i=0;i<pixels.length;i++){
+   const value=Math.floor(256*Math.random())
+   pixels[i]=0xff000000|value*65793
+ }
+ ctx.putImageData(image,0,0)
+}
+printTexture()
+let resizeTimer
+window.addEventListener('resize',()=>{
+ clearTimeout(resizeTimer)
+ resizeTimer=setTimeout(printTexture,160)
+})
+
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text??'';if(cls)e.className=cls;return e}
+function bytes(n){let u=0;while(n>=1024&&u<5){n/=1024;u++}return +n.toFixed(2)+' '+['B','KiB','MiB','GiB','TiB','PiB'][u]}
+const leaf=p=>p.split('\\').pop()||p
+const labels={tree:'Storage map',largest:'Largest files',folders:'Largest folders',developers:'Developer review',issues:'Skipped paths',search:'Search results'}
+const palette=['#e6eb9d','#babbb3','#d6d5ce','#f6f5ef','#c9caaf','#aaa99e','#dcdcc5','#cccac4','#e8e6df']
+let meta,mode='tree',folder,q='',offset=0,seq=0,tiles=[],timer
+function notice(msg){$('#notice').hidden=!msg;$('#notice').textContent=msg}
+async function api(route,data={}){
+ const res=await fetch('/'+route,{method:'POST',headers:{'X-BloodDisk':key},body:JSON.stringify(data)})
+ if(res.status===403)throw Error('Use the full address printed in the BloodDisk window.')
+ const body=await res.json();if(body.error)throw Error(body.error);return body
+}
+let pollId=0, submittedForm, lastFolder
+const picker=$('#picker')
+function scanError(message){
+ const messageText=message.includes('ENOENT')?'Folder not found. Check the path and try again.':message
+ if(submittedForm===$('#rescan')&&message!=='Scan cancelled'){
+   $('#retry').textContent=messageText
+   if(!picker.open)picker.showModal()
+   $('#target').focus()
+ }else{
+   notice(messageText)
+   if(submittedForm===$('#initial'))$('#path').focus()
+ }
+ submittedForm=null
+}
+async function poll(route='status',data={}){
+ const request=++pollId
+ clearTimeout(timer)
+ try{
+ const s=await api(route,data),running=s.status.running
+ if(request!==pollId)return
+ $('#progress').hidden=!running
+ $('#progress span').textContent='Scanning '+s.status.root+' · '+s.status.count.toLocaleString()+' entries'+(s.meta?' · Showing previous scan':'')
+ for(const control of [$('#choose'),...$('#initial').elements])control.disabled=running
+ if(running||route==='scan')notice('')
+ if(s.status.error&&submittedForm)scanError(s.status.error)
+ $('#workspace').hidden=!s.meta;$('#welcome').hidden=!!s.meta;$('#choose').hidden=$('#search').hidden=!s.meta
+ if(s.meta&&s.meta.scan_id!==meta?.scan_id){
+ notice('');meta=s.meta;lastFolder=undefined
+ if(!running)submittedForm=null
+ $('#root').textContent=leaf(meta.root)
+ $('#stamp').textContent=meta.root+' · Scanned '+new Date(meta.scanned_at).toLocaleString()
+ $('#capacity').hidden=!meta.volume_bytes
+ if(meta.volume_bytes){
+   const used=100*(1-meta.available_bytes/meta.volume_bytes)
+   $('#used').style.width=used+'%'
+   $('#free').textContent=meta.root.slice(0,2)+' volume · '+used.toFixed(1)+'% used · '+bytes(meta.available_bytes)+' free of '+bytes(meta.volume_bytes)
+ }
+ $('#total').textContent=bytes(meta.bytes);$('#files').textContent=meta.files.toLocaleString();$('#dirs').textContent=meta.folders.toLocaleString();$('#review').textContent=bytes(meta.review_bytes)
+ $('#issues').textContent=meta.skipped+' skipped · '+meta.unreadable+' unreadable ›'
+ go('tree')
+ }
+ timer=setTimeout(()=>poll(),running?450:4000)
+ }catch(e){
+   if(request!==pollId)return
+   if(route==='scan')scanError(e.message)
+   else notice(e.message+' · Retrying connection…')
+   timer=setTimeout(()=>poll(),4000)
+ }
+}
+$('#drive').onclick=()=>{$('#path').value='C:\\';$('#path').focus()}
+for(const form of [$('#initial'),$('#rescan')])form.onsubmit=e=>{
+ e.preventDefault()
+ submittedForm=form
+ picker.close()
+ poll('scan',{root:form.querySelector('input').value.trim().replace(/^"|"$/g,'')})
+}
+$('#choose').onclick=()=>{
+ $('#retry').textContent=''
+ $('#target').value=meta.root
+ picker.showModal()
+}
+$('#cancel').onclick=()=>poll('cancel')
+$('#search').onsubmit=e=>{e.preventDefault();q=$('#search input').value;go('search')}
+$('#issues').onclick=()=>go('issues')
+$('#prev').onclick=()=>go(mode,folder,offset-60)
+$('#next').onclick=()=>go(mode,folder,offset+60)
+function inspect(item){
+ $('#details').textContent=[item.path,item.kind+' · '+item.bytes.toLocaleString()+' bytes',item.modified?'Modified '+new Date(item.modified).toLocaleString():'',item.category,item.recommendation].filter(Boolean).join('\n\n')
+ $('#copy').textContent='Copy path';$('#copy').onclick=async()=>{
+   try{await navigator.clipboard.writeText(item.path);$('#copy').textContent='Copied'}
+   catch{$('#copy').textContent='Select the path above to copy'}
+ }
+ $('#info').showModal()
+}
+function openItem(r){if(r.kind==='dir'&&mode!=='developers')go('tree',r.path);else inspect(r)}
+function linkEntry(button,index){
+ button.dataset.index=index
+ function highlight(active){
+   for(const peer of document.querySelectorAll('[data-index="'+index+'"]'))peer.classList.toggle('linked',active)
+ }
+ button.onpointerenter=button.onfocus=()=>highlight(true)
+ button.onpointerleave=button.onblur=()=>highlight(false)
+}
+function share(value,total){
+ const pct=total?value/total*100:0
+ return pct>0&&pct<0.1?'<0.1%':Number(pct.toFixed(1))+'%'
+}
+async function go(next,dir,page=0){
+ const id=++seq
+ try{
+ const data=await api('query',{mode:next,folder:dir,q,limit:60,offset:page})
+ if(seq!==id)return
+ mode=next;folder=dir;offset=page
+ $('#overview mark').textContent='[0'+(Object.keys(labels).indexOf(mode)+1)+']'
+ const tree=mode==='tree'
+ if(tree)lastFolder=data.selected.path
+ const restoreFocus=$('#tabs').contains(document.activeElement)
+ $('#tabs').replaceChildren()
+ for(const [k,v] of Object.entries(labels)){
+ if(k==='search'&&mode!=='search')continue
+ const a=el('button',v,k===mode?'active':'')
+ if(k===mode)a.setAttribute('aria-current','page')
+ a.onclick=()=>go(k,k==='tree'?lastFolder:undefined)
+ $('#tabs').append(a)
+ }
+ if(restoreFocus)$('#tabs .active').focus({preventScroll:true})
+ $('#graphic').hidden=!tree;$('#panes').classList.toggle('full',!tree)
+ $('#heading').textContent=tree?'Folder contents':labels[mode]
+ $('#foot').textContent=mode==='developers'?'Review estimates include dependencies. Select a row for guidance.':tree?'Tile area represents logical size. Select a folder to zoom in.':'Select an entry for details or to open its folder.'
+ const rows=$('#rows');rows.replaceChildren();rows.scrollTop=0
+ if(!data.items.length)rows.append(el('p',tree?'Empty folder':'No matching entries','empty'))
+ data.items.forEach((r,i)=>{
+ const b=el('button','','row'),dot=el('i'),name=el('div','','name')
+ dot.style.background=palette[i%palette.length];name.append(el('div',leaf(r.path)))
+ name.append(el('small',tree?(r.category||(r.kind==='dir'?'Folder':r.kind)):r.path))
+ if(tree){
+   linkEntry(b,page+i)
+   name.append(el('span',share(r.bytes,data.selected.bytes),'share'))
+ }
+ if(mode==='developers')name.append(el('em',r.category+' · '+r.recommendation))
+ b.title=r.path;b.onclick=()=>openItem(r);b.append(dot,name,el('span',bytes(r.bytes),'mono'),el('span',r.kind==='dir'?'›':'⋯','dim'));rows.append(b)
+ })
+ $('#pager').hidden=!page&&!data.more;$('#prev').disabled=!page;$('#next').disabled=!data.more;$('#range').textContent=(page+1)+'–'+(page+data.items.length)
+ if(tree){
+ const crumb=$('#crumb');crumb.replaceChildren()
+ let p=meta.root
+ for(const part of [meta.root,...data.selected.path.slice(meta.root.length).split('\\').filter(Boolean)]){
+ if(part!==meta.root){p=p.replace(/\\$/,'')+'\\'+part;crumb.append(' › ')}
+ const dest=p,b=el('button',leaf(part));b.onclick=()=>go('tree',dest);b.title=dest;crumb.append(b)
+ }
+ crumb.scrollLeft=crumb.scrollWidth
+ $('#size').textContent=bytes(data.selected.bytes)
+ const list=page?(await api('query',{mode:'tree',folder,limit:60})).items:data.items
+ if(seq!==id)return
+ tiles=list.filter(r=>r.bytes).map((r,i)=>({...r,index:i,share:share(r.bytes,data.selected.bytes),color:palette[i%palette.length]}))
+ const rest=data.selected.bytes-tiles.reduce((n,r)=>n+r.bytes,0)
+ if(rest>0)tiles.push({path:'Other entries',bytes:rest,color:'#d8d5cb',other:true})
+ draw()
+ }
+ }catch(e){notice(e.message)}
+}
+function draw(){
+ const box=$('#map');box.replaceChildren()
+ if(!tiles.length){box.append(el('div','No bytes in this folder','empty'));return}
+ function split(a,x,y,w,h){
+ if(w<4||h<4)return
+ if(a.length===1){
+ const r=a[0],b=el('button','','tile'+(w<155||h<90?' tight':''))
+ Object.assign(b.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'})
+ b.style.setProperty('--paint',r.color)
+ if(!r.other)linkEntry(b,r.index)
+ if(w>55&&h>32)b.append(el('b',leaf(r.path)))
+ if(r.share&&w>150&&h>105)b.append(el('span',r.share,'tileShare'))
+ if(w>82&&h>55)b.append(el('span',bytes(r.bytes)))
+ if(w<55||h<32)b.style.padding=0
+ b.title=r.path+' · '+bytes(r.bytes);b.setAttribute('aria-label',b.title)
+ b.onclick=()=>r.other?go('tree',folder,60):openItem(r);box.append(b);return
+ }
+ const sum=a.reduce((n,r)=>n+r.bytes,0)
+ let i=1,n=a[0].bytes
+ while(i<a.length-1&&Math.abs(n+a[i].bytes-sum/2)<Math.abs(n-sum/2))n+=a[i++].bytes
+ const ratio=n/sum
+ if(w>h){split(a.slice(0,i),x,y,w*ratio,h);split(a.slice(i),x+w*ratio,y,w*(1-ratio),h)}
+ else{split(a.slice(0,i),x,y,w,h*ratio);split(a.slice(i),x,y+h*ratio,w,h*(1-ratio))}
+ }
+ split(tiles,0,0,box.clientWidth,box.clientHeight)
+}
+function startup(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const cover=el('div')
+ cover.id='launch'
+ cover.innerHTML=`<svg class="record" viewBox="-110 -110 220 220" fill="none" stroke="currentColor" aria-hidden="true">
+   <g class="tracks">
+     <circle r="99" stroke-dasharray="1 4.184" stroke-width="5"/>
+     <circle r="92"/>
+     <g class="platter">
+       <circle r="79" stroke-width="22" stroke-dasharray="236 4 73 4 97 4 74 5"/>
+       <circle r="58" stroke-width="15" stroke-dasharray="125 4 44 4 72 4 107 5"/>
+       <circle r="40" stroke-width="12" stroke-dasharray="77 5 125 5 34 5"/>
+       <path fill="var(--tint)" d="M0 -90 A90 90 0 0 1 90 0H68A68 68 0 0 0 0 -68Z"/>
+     </g>
+     <circle r="27" fill="var(--tint)"/><circle r="7" fill="currentColor"/>
+     <g class="sweep"><circle r="109" stroke="none"/><path d="M0 -14V-104" stroke="var(--sheet)" stroke-width="5"/>
+       <path d="M0 -14V-104" stroke-width="1.5"/><circle cy="-104" r="4" fill="currentColor"/>
+     </g>
+   </g>
+ </svg>`
+ const word=$('.logo svg').cloneNode(true)
+ word.classList.add('word')
+ word.querySelectorAll('path').forEach((path,i)=>{
+   path.setAttribute('pathLength','1')
+   path.style.setProperty('--delay',(260+i*57)+'ms')
+ })
+ const skip=el('button','Skip intro')
+ cover.append(word,el('span','[ STORAGE VISUALIZER ]','index'),skip)
+ const content=[...document.querySelectorAll('header, main, #progress')]
+ content.forEach(node=>node.inert=true)
+ function dismiss(){
+   clearTimeout(fallback)
+   document.removeEventListener('keydown',onKey)
+   content.forEach(node=>node.inert=false)
+   cover.remove()
+ }
+ function onKey(event){
+   if(event.key==='Escape'||event.key==='Enter'){event.preventDefault();dismiss()}
+ }
+ const fallback=setTimeout(dismiss,2300)
+ document.addEventListener('keydown',onKey)
+ cover.addEventListener('animationend',event=>{if(event.animationName==='uncover')dismiss()})
+ cover.onclick=dismiss
+ document.body.append(cover)
+}
+if(window.desktop){
+ for(const id of ['path','target']){
+   const input=document.getElementById(id)
+   const browse=el('button','Browse…','browse')
+   browse.type='button'
+   browse.onclick=async()=>{
+     const selected=await window.desktop.chooseFolder()
+     if(selected){input.value=selected;input.focus()}
+   }
+   if(id==='path')$('.shortcut').prepend(browse)
+   else input.after(browse)
+ }
+ startup()
+}
+new ResizeObserver(draw).observe($('#map'));poll()
+</script></html>

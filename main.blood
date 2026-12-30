@@ -1,0 +1,117 @@
+namespace blooddisk
+
+fn category(name: str) -> str {
+    match std.text.ascii_lower_str(name) {
+        "node_modules" => "Node dependencies",
+        ".next" => "Next.js output",
+        "__pycache__" => "Python bytecode",
+        ".venv" => "Python environment",
+        ".pytest_cache" => "Pytest cache",
+        ".gradle" => "Gradle data",
+        ".mypy_cache" => "Mypy cache",
+        ".ruff_cache" => "Ruff cache",
+        ".nuget" => "NuGet data",
+        "npm-cache" | ".npm" => "npm data",
+        ".turbo" => "Turborepo data",
+        ".parcel-cache" => "Parcel cache",
+        ".pnpm-store" => "pnpm store",
+        _ => "",
+    }
+}
+
+@derive(std.Json)
+struct Entry {
+    path: str
+    kind: str
+    bytes: u64
+    modified: i64
+    group: str
+    nested: bool
+}
+
+struct Job {
+    path: str
+    name: str
+    nested: bool = false
+    closing: bool = false
+    start: u64 = 0
+    time: i64 = 0
+}
+
+fn emit(mut buf: str, job: Job, kind: str, bytes: u64, time: i64) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let label = if kind == "dir" { category(job.name) } else { "" }
+    let row = Entry { path: job.path.clone(), kind: kind.clone(), bytes: bytes, modified: time, group: move label, nested: job.nested }
+    buf.push(std.json.encode(row))
+    buf.push("\n")
+    if buf.len() >= 65536 {
+        std.sys.Stdio.write_out(buf)?
+        buf = ""
+    }
+}
+
+fn child_path(base: str, name: str) -> str {
+    if base.ends_with("\\") { "$base$name" } else { "$base\\$name" }
+}
+
+// Postorder traversal. Each directory owns the delta since its opening marker.
+fn scan(root: str, excluded: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let jobs: Vec<Job> = []
+    let parts = root.split("\\")
+    jobs.push(Job { path: root.clone(), name: parts[parts.len() - 1].clone() })
+    let buf = ""
+    let total: u64 = 0
+    loop {
+
+        let .Some(job) = (try jobs.pop()).ok() else { break }
+        if job.path.len() == excluded.len() && std.text.ascii_lower_str(job.path) == excluded {
+            emit(mut buf, job, "skipped", 0, 0)?
+            continue
+        }
+        if job.closing {
+            emit(mut buf, job, "dir", total - job.start, job.time)?
+            continue
+        }
+        let .Some(info) = (try std.sys.Fs.lstat(job.path)).ok() else {
+            emit(mut buf, job, "unreadable", 0, 0)?
+            continue
+        }
+        let time = info.modified.ns / 1000000
+        if info.kind is .File {
+            total = total + info.len
+            emit(mut buf, job, "file", info.len, time)?
+        } else if info.kind is .Dir {
+            let .Some(list) = (try std.sys.Fs.list(job.path)).ok() else {
+                emit(mut buf, job, "unreadable", 0, time)?
+                continue
+            }
+            jobs.push(Job { path: job.path.clone(), name: job.name.clone(), nested: job.nested, closing: true, start: total, time: time })
+            let nested = job.nested || !category(job.name).is_empty()
+            for item in list {
+                jobs.push(Job { path: child_path(job.path, item.name), name: item.name.clone(), nested: nested })
+            }
+        } else {
+            emit(mut buf, job, "skipped", 0, time)?
+        }
+    }
+    std.sys.Stdio.write_out(buf)?
+}
+
+pub fn main() fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() >= 1 {
+            let exclude = if args.len() > 1 { args[1].clone() } else { "" }
+            scan(args[0], exclude)?
+        }
+    }
+}
+
+test "recognize only exact directory names" {
+    assert category("NODE_MODULES") == "Node dependencies"
+    assert category("node_modules.old") == ""
+}
+
+test "drive roots and child paths" {
+    assert child_path("C:\\", "src") == "C:\\src"
+    assert child_path("D:\\src", "test") == "D:\\src\\test"
+}

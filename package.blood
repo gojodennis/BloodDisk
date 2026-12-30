@@ -1,0 +1,5 @@
+Package {
+    name: "blooddisk"
+    version: "0.1.0"
+    entry: "blooddisk.main"
+}
